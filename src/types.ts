@@ -1,5 +1,8 @@
 export type Tier = "Income" | "Purchase" | "Investment";
 
+/** How a Hayat-logged purchase is split: 50/50, or entirely Erdem's. */
+export type ShareSplit = "half" | "erdem";
+
 export type Transaction = {
   id: string;
   date: string;

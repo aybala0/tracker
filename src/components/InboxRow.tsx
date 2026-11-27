@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { DefineCategoryKind, Tier, Transaction } from "../types";
+import type { DefineCategoryKind, ShareSplit, Tier, Transaction } from "../types";
 import { createMajor, useMajors } from "../hooks/useMajors";
 import { colorForCategory, colorForSubcategory } from "../utils/category-color";
 import { fg } from "../utils/color";
@@ -13,7 +13,14 @@ type Props = {
   onToggle: () => void;
   /** `rename` is set only when the user edited the description — applied to this one transaction. */
   onCategorize: (cat: string, sub: string | null, ruleContains?: string, rename?: string) => void;
-  onShare: (cat: string, sub: string | null, description: string, ruleContains?: string, rename?: string) => void;
+  onShare: (
+    cat: string,
+    sub: string | null,
+    description: string,
+    split: ShareSplit,
+    ruleContains?: string,
+    rename?: string
+  ) => void;
   onFinishTier: (tier: Extract<Tier, "Income" | "Investment">, ruleContains?: string, rename?: string) => void;
   /** True for rows in the "already matched" section — starts the editor pre-filled with the rule's suggestion and shows a suggestion chip + "Edit" instead of "Label" when closed. */
   matched?: boolean;
@@ -31,6 +38,7 @@ export function InboxRow({ tx, open, onToggle, onCategorize, onShare, onFinishTi
   const [sub, setSub] = useState<string | null>(null);
   const [hayat, setHayat] = useState(false);
   const [hayatDesc, setHayatDesc] = useState("");
+  const [split, setSplit] = useState<ShareSplit>("half");
   // Once the user types in the Hayat box directly, stop mirroring the
   // edited transaction description into it.
   const [hayatDescTouched, setHayatDescTouched] = useState(false);
@@ -55,6 +63,7 @@ export function InboxRow({ tx, open, onToggle, onCategorize, onShare, onFinishTi
       setSub(matched ? tx.sub ?? null : null);
       setHayat(false);
       setHayatDesc("");
+      setSplit("half");
       setHayatDescTouched(false);
       setDesc(tx.desc);
       setOtherOpen(false);
@@ -114,7 +123,7 @@ export function InboxRow({ tx, open, onToggle, onCategorize, onShare, onFinishTi
 
   const finish = () => onCategorize(cat!, sub, ruleOpen ? ruleContains.trim() || undefined : undefined, rename);
   const finishShared = () =>
-    onShare(cat!, sub, hayatDesc.trim(), ruleOpen ? ruleContains.trim() || undefined : undefined, rename);
+    onShare(cat!, sub, hayatDesc.trim(), split, ruleOpen ? ruleContains.trim() || undefined : undefined, rename);
   // "Other → define a category": a minor is a subcategory under Other (the
   // categorize endpoint creates it on the fly); a major is created first so
   // the categorize endpoint recognizes its name. Either way the transaction
@@ -413,8 +422,30 @@ export function InboxRow({ tx, open, onToggle, onCategorize, onShare, onFinishTi
                       Hayat
                     </span>
                     <span style={{ font: "500 12px Archivo", color: "rgba(0,0,0,.55)" }}>
-                      writes one row to the shared sheet, 50/50
+                      {split === "erdem"
+                        ? "Erdem's purchase — logged to Hayat, removed from your totals"
+                        : "writes one row to the shared sheet, 50/50"}
                     </span>
+                  </div>
+                  <div className="mb-3.5 flex" style={{ border: "2px solid #000" }}>
+                    {(
+                      [
+                        ["half", "50 / 50"],
+                        ["erdem", "100% Erdem"],
+                      ] as const
+                    ).map(([value, label], i) => {
+                      const chip = plainChip(split === value);
+                      return (
+                        <div
+                          key={value}
+                          onClick={() => setSplit(value)}
+                          className="grid flex-1 cursor-pointer place-items-center uppercase"
+                          style={{ minHeight: 40, background: chip.bg, color: chip.fg, borderLeft: i ? "2px solid #000" : "none", font: "800 12px Archivo", letterSpacing: ".06em" }}
+                        >
+                          {label}
+                        </div>
+                      );
+                    })}
                   </div>
                   <div
                     className="mb-1 uppercase"

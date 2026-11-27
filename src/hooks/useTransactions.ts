@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Tier, Transaction } from "../types";
+import type { ShareSplit, Tier, Transaction } from "../types";
 
 /**
  * Owns the uncategorized transaction inbox. `categorize` assigns a
@@ -48,8 +48,9 @@ export function useTransactions() {
   );
 
   /**
-   * Categorizes a transaction AND logs it as a 50/50 shared expense to
-   * Hayat. Categorize must complete first — `/api/hayat/share` reads the
+   * Categorizes a transaction AND logs it to Hayat — either as a 50/50
+   * shared expense, or (split = "erdem") as entirely Erdem's purchase, which
+   * takes it out of Aybala's totals. Categorize must complete first — `/api/hayat/share` reads the
    * transaction's already-set category to build the sheet row's tag, so it
    * can't run before the category is actually saved. Sharing this one
    * transaction is always a one-at-a-time, deliberate action (it writes to
@@ -61,7 +62,15 @@ export function useTransactions() {
    * (non-shared) suggestion.
    */
   const share = useCallback(
-    (id: string, cat: string, sub: string | null, description: string, ruleContains?: string, rename?: string) => {
+    (
+      id: string,
+      cat: string,
+      sub: string | null,
+      description: string,
+      split: ShareSplit,
+      ruleContains?: string,
+      rename?: string
+    ) => {
       setInbox((prev) => prev.filter((t) => t.id !== id));
       fetch(`/api/transactions/${id}/categorize`, {
         method: "POST",
@@ -72,7 +81,7 @@ export function useTransactions() {
           fetch(`/api/hayat/share`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ transactionId: id, description }),
+            body: JSON.stringify({ transactionId: id, description, split }),
           })
         )
         .then(fetchInbox)

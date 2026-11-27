@@ -59,12 +59,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (!(await requireAuth(req, res))) return;
 
-  const { transactionId, description } = req.body as {
+  // `split`: "half" (default) logs a 50/50 expense; "erdem" logs a purchase
+  // that's entirely Erdem's — Aybala's share is 0, so it drops out of her
+  // spending totals (shared_amount = 0) while the sheet row records that
+  // Erdem owes her the full amount.
+  const { transactionId, description, split = "half" } = req.body as {
     transactionId?: string;
     description?: string;
+    split?: "half" | "erdem";
   };
   if (!transactionId || !description) {
     return res.status(400).json({ error: "transactionId and description are required." });
+  }
+  if (split !== "half" && split !== "erdem") {
+    return res.status(400).json({ error: 'split must be "half" or "erdem".' });
   }
 
   try {
@@ -93,6 +101,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const amount = Number(txn.amount);
     const half = Math.round((amount / 2) * 100) / 100;
+    const aylasShare = split === "erdem" ? 0 : half;
+    const erdemsShare = split === "erdem" ? amount : half;
 
     await appendRow({
       date: txn.date,
@@ -100,14 +110,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       tag,
       amount,
       paidBy: "Aybala",
-      aylasShare: half,
-      erdemsShare: half,
+      aylasShare,
+      erdemsShare,
       notes: `ft:${transactionId}`,
     });
 
     await db`
       update transactions
-      set is_shared = true, shared_amount = ${half}, hayat_logged = true, updated_at = now()
+      set is_shared = true, shared_amount = ${aylasShare}, hayat_logged = true, updated_at = now()
       where id = ${transactionId}
     `;
 

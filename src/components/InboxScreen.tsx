@@ -1,11 +1,19 @@
 import { useState } from "react";
-import type { Tier, Transaction } from "../types";
+import type { ShareSplit, Tier, Transaction } from "../types";
 import { InboxRow } from "./InboxRow";
 
 type Props = {
   inbox: Transaction[];
   onCategorize: (id: string, cat: string, sub: string | null, ruleContains?: string, rename?: string) => void;
-  onShare: (id: string, cat: string, sub: string | null, description: string, ruleContains?: string, rename?: string) => void;
+  onShare: (
+    id: string,
+    cat: string,
+    sub: string | null,
+    description: string,
+    split: ShareSplit,
+    ruleContains?: string,
+    rename?: string
+  ) => void;
   onFinishTier: (id: string, tier: Extract<Tier, "Income" | "Investment">, ruleContains?: string, rename?: string) => void;
 };
 
@@ -42,8 +50,8 @@ export function InboxScreen({ inbox, onCategorize, onShare, onFinishTier }: Prop
         onCategorize(t.id, cat, sub, ruleContains, rename);
         setOpenId(null);
       }}
-      onShare={(cat, sub, description, ruleContains, rename) => {
-        onShare(t.id, cat, sub, description, ruleContains, rename);
+      onShare={(cat, sub, description, split, ruleContains, rename) => {
+        onShare(t.id, cat, sub, description, split, ruleContains, rename);
         setOpenId(null);
       }}
       onFinishTier={(tier, ruleContains, rename) => {
