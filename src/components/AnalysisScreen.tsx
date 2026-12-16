@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSpendTrends, type Granularity, type TrendSeries } from "../hooks/useSpendTrend";
 import { useMajors } from "../hooks/useMajors";
 import { short, bucketLabel } from "../utils/format";
-import { LineChart, type ChartSeries } from "./LineChart";
+import { LineChart, exclusionKey, seriesAverage, type ChartSeries } from "./LineChart";
 import { CategoryChip } from "./CategoryChip";
 import { colorForCategory, colorForSubcategory } from "../utils/category-color";
 
@@ -40,6 +40,19 @@ export function AnalysisScreen() {
   const [range, setRange] = useState<(typeof MONTH_RANGES)[number]>(6);
   const [granularity, setGranularity] = useState<Granularity>("month");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  // Points (keyed by exclusionKey) held on the chart to leave them out of the
+  // averages, e.g. a one-off big purchase. Buckets mean different things per
+  // granularity, so switching granularity starts over.
+  const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  useEffect(() => setExcluded(new Set()), [granularity]);
+  const toggleExcluded = (seriesKey: string, bucket: string) =>
+    setExcluded((prev) => {
+      const next = new Set(prev);
+      const k = exclusionKey(seriesKey, bucket);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
   const allMajors = useMajors();
   const [majors, setMajors] = useState<Major[]>([]);
   // The major whose subcategory chips are showing below the category grid.
@@ -131,27 +144,65 @@ export function AnalysisScreen() {
           <div style={{ font: "600 13px Archivo", color: "rgba(0,0,0,.5)" }}>Pick a category below to plot its trend.</div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {seriesDefs.map((s) => (
-              <div key={s.key} className="flex items-center gap-2">
-                <span style={{ width: 11, height: 11, flexShrink: 0, background: s.color, border: "1.5px solid #000" }} />
-                <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap" style={{ font: "600 13px Archivo" }}>
-                  {s.label}
-                </span>
-                <span style={{ font: "800 15px Archivo", fontVariantNumeric: "tabular-nums" }}>
-                  {short(data[s.key]?.[idx]?.total ?? 0)}
-                </span>
-              </div>
-            ))}
+            {seriesDefs.map((s) => {
+              const points = data[s.key] ?? [];
+              const point = points[idx];
+              const isExcluded = point ? excluded.has(exclusionKey(s.key, point.bucket)) : false;
+              const avg = seriesAverage(s.key, points, excluded);
+              return (
+                <div key={s.key} className="flex items-center gap-2">
+                  <span style={{ width: 11, height: 11, flexShrink: 0, background: s.color, border: "1.5px solid #000" }} />
+                  <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap" style={{ font: "600 13px Archivo" }}>
+                    {s.label}
+                  </span>
+                  {avg !== null && (
+                    <span style={{ font: "700 10px 'Space Mono', monospace", color: "rgba(0,0,0,.5)", fontVariantNumeric: "tabular-nums" }}>
+                      AVG {short(avg)}
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      font: "800 15px Archivo",
+                      fontVariantNumeric: "tabular-nums",
+                      opacity: isExcluded ? 0.35 : 1,
+                      textDecoration: isExcluded ? "line-through" : "none",
+                    }}
+                  >
+                    {short(point?.total ?? 0)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
       <div className="mb-[22px] pb-3.5" style={{ border: "2px solid #000", background: "#fff" }}>
         {chartSeries.length > 0 ? (
-          <LineChart series={chartSeries} granularity={granularity} height={190} onHoverIndex={setHoverIdx} />
+          <LineChart
+            series={chartSeries}
+            granularity={granularity}
+            height={190}
+            onHoverIndex={setHoverIdx}
+            excluded={excluded}
+            onToggleExclude={toggleExcluded}
+          />
         ) : (
           <div style={{ height: 190, display: "grid", placeItems: "center", font: "600 12.5px Archivo", color: "rgba(0,0,0,.4)" }}>
             {loading ? "Loading…" : "Nothing to chart yet"}
+          </div>
+        )}
+        {chartSeries.length > 0 && (
+          <div
+            className="flex items-center justify-between px-3.5 uppercase"
+            style={{ font: "700 9px 'Space Mono', monospace", letterSpacing: ".1em", color: "rgba(0,0,0,.45)" }}
+          >
+            <span>- - Average · hold a point to exclude it</span>
+            {excluded.size > 0 && (
+              <button type="button" onClick={() => setExcluded(new Set())} className="uppercase" style={{ font: "inherit", letterSpacing: "inherit", color: "#000" }}>
+                {excluded.size} excluded · Reset
+              </button>
+            )}
           </div>
         )}
       </div>
