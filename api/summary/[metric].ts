@@ -34,7 +34,11 @@ async function computeHayatBalance(): Promise<number> {
 async function netWorth(res: VercelResponse) {
   const [row] = await db<{ checking: string | null; cards_owed: string | null }>`
     select
-      (select coalesce(sum(current_balance), 0) from accounts where type = 'depository') as checking,
+      -- Depository: use available (pending debits already subtracted). Plaid's
+      -- current_balance for checking excludes pending outflows, so e.g. a
+      -- pending card autopay would show the money still in checking while the
+      -- card side has already credited it — counting it twice in net worth.
+      (select coalesce(sum(coalesce(available_balance, current_balance)), 0) from accounts where type = 'depository') as checking,
       (select coalesce(sum(current_balance), 0) from accounts where type = 'credit') as cards_owed
   `;
 
